@@ -71,10 +71,35 @@ def create_app(overrides=None, *, storage=None, accounts=None, environment=None)
     @app.context_processor
     def shared_template_values():
         """Values that every page can use (logo, instructor card, CSRF token)."""
-        try:
-            instructor = json.loads((BASE_DIR / "instructor.json").read_text("utf-8"))
-        except (OSError, ValueError):
-            instructor = {}
+        instructor = {
+            "name": "Riaz Ijaz",
+            "department": "",
+            "subjects": [],
+            "bio": "Creator of this independent attendance and marks portal.",
+            "linkedin_url": "https://www.linkedin.com/in/riaz-ijaz-452225399/",
+        }
+        profile_path = BASE_DIR / "instructor.json"
+        if profile_path.is_file():
+            try:
+                profile = json.loads(profile_path.read_text("utf-8"))
+            except (OSError, ValueError):
+                app.logger.warning(
+                    "Could not load instructor.json; using the built-in creator profile.",
+                    exc_info=True,
+                )
+            else:
+                if isinstance(profile, dict):
+                    instructor.update(profile)
+                else:
+                    app.logger.warning(
+                        "instructor.json must contain an object; using the built-in creator profile."
+                    )
+        if not instructor.get("name"):
+            instructor["name"] = "Riaz Ijaz"
+        if not instructor.get("bio"):
+            instructor["bio"] = (
+                "Creator of this independent attendance and marks portal."
+            )
         has_logo = (BASE_DIR / "static" / "images" / "mims_logo.png").exists()
         logo = "images/mims_logo.png" if has_logo else "images/mims_logo_placeholder.svg"
         return {"csrf_token": csrf_token, "instructor": instructor, "logo_file": logo}

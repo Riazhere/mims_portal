@@ -6,6 +6,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 from openpyxl import Workbook, load_workbook
 
@@ -76,6 +77,19 @@ class PortalTest(unittest.TestCase):
         self.assertNotIn('href="https://www.linkedin.com/in/riaz-ijaz-452225399/"', home.text)
         self.assertIn("not owned, operated, or officially endorsed", portal.text)
         self.assertIn("does not require an individual login", portal.text)
+
+    def test_creator_profile_falls_back_when_profile_file_is_unavailable(self):
+        with patch("app.BASE_DIR", Path(self.folder.name)):
+            home = self.client.get("/")
+            about = self.client.get("/about")
+
+        self.assertIn('Created by <a href="/about">Riaz Ijaz</a>', home.text)
+        self.assertIn("Created independently by Riaz Ijaz", about.text)
+        self.assertIn("Creator of this independent attendance and marks portal.", about.text)
+        self.assertIn(
+            'href="https://www.linkedin.com/in/riaz-ijaz-452225399/"',
+            about.text,
+        )
 
     def test_gradebook_shows_class_roster_marks_and_attendance(self):
         cid, (ayesha, bilal) = self.make_class()

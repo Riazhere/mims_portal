@@ -48,7 +48,8 @@
   <main class="container py-4 flex-grow-1">{% block content %}{% endblock %}</main>
 
   <footer class="app-footer text-center py-3">
-    Independent project by {{ instructor.name }} | Not owned, operated, or endorsed by Modern Institute of Medical Sciences.
+    Created by <a href="{{ url_for('student.about') }}">{{ instructor.name }}</a>.
+    Independent project; not owned, operated, or endorsed by Modern Institute of Medical Sciences.
   </footer>
 
   <!-- Success / error toast messages -->
