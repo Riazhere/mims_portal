@@ -1,0 +1,17 @@
+[project]
+name = "mims-portal"
+version = "0.1.0"
+description = "MIMS attendance and marks portal on Cloudflare Workers"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "Flask>=3.1,<4",
+    "openpyxl>=3.1,<4",
+    "python-dotenv>=1.0,<2",
+    "tzdata>=2024.1",
+]
+
+[dependency-groups]
+dev = [
+    "workers-py; python_version >= '3.13'",
+    "workers-runtime-sdk; python_version >= '3.13'",
+]

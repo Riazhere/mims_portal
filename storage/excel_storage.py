@@ -4,6 +4,7 @@ Sheets: Summary (for humans), Info, Students, Attendance, Assessments, Marks.
 The app reads all sheets except Summary, which is rebuilt on every save.
 """
 import copy
+import json
 import logging
 import os
 import re
@@ -109,7 +110,8 @@ class ExcelStorage(PortalStorage):
             ws.column_dimensions[get_column_letter(index)].width = 18
         ws.freeze_panes = "A2"
 
-    def _to_workbook(self, c):
+    @classmethod
+    def _to_workbook(cls, c):
         wb = Workbook()
         wb.remove(wb.active)
         students = sorted(c["students"], key=roll_order)
@@ -124,26 +126,26 @@ class ExcelStorage(PortalStorage):
             summary.append([s["roll"], s["name"], att["total"], att["Present"], att["Absent"],
                             att["Leave"], att["percent"]]
                            + [c["marks"].get(a["id"], {}).get(s["id"]) for a in c["assessments"]])
-        self._add_sheet(wb, "Summary", header, summary)
+        cls._add_sheet(wb, "Summary", header, summary)
 
         info = wb.create_sheet("Info")
         info.append(["Class name", c["name"]])
         info["B1"].data_type = "s"
         info.column_dimensions["A"].width = info.column_dimensions["B"].width = 25
 
-        self._add_sheet(wb, "Students", ["Student ID", "Roll No", "Name"],
-                        [[s["id"], s["roll"], s["name"]] for s in students])
-        self._add_sheet(wb, "Attendance", ["Date", "Student ID", "Roll No", "Name", "Status"],
-                        [[day, sid, by_id[sid]["roll"], by_id[sid]["name"], status]
-                         for day, record in sorted(c["attendance"].items())
-                         for sid, status in record.items() if sid in by_id])
-        self._add_sheet(wb, "Assessments", ["Test ID", "Type", "Title", "Total"],
-                        [[a["id"], a["type"], a["title"], a["total"]] for a in c["assessments"]])
-        self._add_sheet(wb, "Marks",
-                        ["Test ID", "Student ID", "Roll No", "Name", "Title", "Obtained"],
-                        [[a["id"], sid, by_id[sid]["roll"], by_id[sid]["name"], a["title"], mark]
-                         for a in c["assessments"]
-                         for sid, mark in c["marks"].get(a["id"], {}).items() if sid in by_id])
+        cls._add_sheet(wb, "Students", ["Student ID", "Roll No", "Name"],
+                       [[s["id"], s["roll"], s["name"]] for s in students])
+        cls._add_sheet(wb, "Attendance", ["Date", "Student ID", "Roll No", "Name", "Status"],
+                       [[day, sid, by_id[sid]["roll"], by_id[sid]["name"], status]
+                        for day, record in sorted(c["attendance"].items())
+                        for sid, status in record.items() if sid in by_id])
+        cls._add_sheet(wb, "Assessments", ["Test ID", "Type", "Title", "Total"],
+                       [[a["id"], a["type"], a["title"], a["total"]] for a in c["assessments"]])
+        cls._add_sheet(wb, "Marks",
+                       ["Test ID", "Student ID", "Roll No", "Name", "Title", "Obtained"],
+                       [[a["id"], sid, by_id[sid]["roll"], by_id[sid]["name"], a["title"], mark]
+                        for a in c["assessments"]
+                        for sid, mark in c["marks"].get(a["id"], {}).items() if sid in by_id])
         return wb
 
     def save_class(self, c):
@@ -186,13 +188,17 @@ class ExcelStorage(PortalStorage):
             self.get_class(class_id)     # makes sure it exists and is readable
             return f"{class_id}.xlsx", self._path(class_id).read_bytes()
 
-    def export_all(self):
+    def export_all(self, instructor_records=None):
         buffer = BytesIO()
         with self.lock, zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
             for path in self.folder.glob("*.xlsx"):
                 if VALID_ID.match(path.stem):
                     archive.write(path, path.name)
-            accounts = self.folder.parent / "instructors.json"
-            if accounts.exists():
-                archive.write(accounts, "instructors.json")
+            if instructor_records is None:
+                accounts = self.folder.parent / "instructors.json"
+                if accounts.exists():
+                    archive.write(accounts, "instructors.json")
+            elif instructor_records:
+                archive.writestr("instructors.json", json.dumps(
+                    {"instructors": instructor_records}, indent=2))
         return buffer.getvalue()

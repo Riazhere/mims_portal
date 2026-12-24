@@ -16,15 +16,15 @@ from storage import ExcelStorage, StorageError
 from student import student_bp
 
 
-def create_app(overrides=None):
+def create_app(overrides=None, *, storage=None, accounts=None, environment=None):
     """Build and configure the Flask application."""
-    app = Flask(__name__)
-    app.config.update(load_config())
+    static_url_path = "" if (overrides or {}).get("CLOUDFLARE_WORKERS") else "/static"
+    app = Flask(__name__, static_url_path=static_url_path)
+    app.config.update(load_config(environment))
     app.config.update(overrides or {})   # used by the tests
 
-    # To move to SQLite later, change ONLY this line (see storage/base.py).
-    app.storage = ExcelStorage(app.config["DATA_DIR"])
-    app.accounts = InstructorAccounts(app.config["DATA_DIR"])
+    app.storage = storage if storage is not None else ExcelStorage(app.config["DATA_DIR"])
+    app.accounts = accounts if accounts is not None else InstructorAccounts(app.config["DATA_DIR"])
 
     # Online hosts sit in front of the app; this recovers the visitor's address.
     if app.config["PRODUCTION"]:
@@ -103,8 +103,5 @@ def create_app(overrides=None):
     return app
 
 
-# Hosting servers (gunicorn / PythonAnywhere) import this variable.
-app = create_app()
-
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=env_flag("FLASK_DEBUG"))
+    create_app().run(host="127.0.0.1", port=5000, debug=env_flag("FLASK_DEBUG"))

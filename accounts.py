@@ -1,4 +1,5 @@
 """Persistent, hashed credentials and class assignments for additional instructors."""
+import copy
 import json
 import os
 import re
@@ -14,13 +15,18 @@ MIN_PASSWORD_LENGTH = 16
 
 
 class InstructorAccounts:
-    def __init__(self, data_dir):
-        self.path = Path(data_dir) / "instructors.json"
+    def __init__(self, data_dir=None, records=None):
+        self.path = Path(data_dir) / "instructors.json" if data_dir is not None else None
+        self._memory_records = copy.deepcopy(records or []) if self.path is None else None
+        self.dirty = False
         self.lock = threading.RLock()
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        if self.path is not None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
         self._read()
 
     def _read(self):
+        if self.path is None:
+            return copy.deepcopy(self._memory_records)
         if not self.path.exists():
             return []
         try:
@@ -46,6 +52,10 @@ class InstructorAccounts:
             raise RuntimeError("The instructor account file is damaged. Restore it from a backup.") from None
 
     def _write(self, instructors):
+        if self.path is None:
+            self._memory_records = copy.deepcopy(instructors)
+            self.dirty = True
+            return
         temporary = self.path.with_suffix(".tmp")
         try:
             temporary.write_text(json.dumps({"instructors": instructors}, indent=2), "utf-8")
@@ -105,6 +115,14 @@ class InstructorAccounts:
             return [{key: value for key, value in item.items()
                      if key not in ("password_hash", "auth_version")}
                     for item in self._read()]
+
+    def backup_records(self):
+        """Return the private account records for an owner-only backup."""
+        with self.lock:
+            return self._read()
+
+    def mark_committed(self):
+        self.dirty = False
 
     def has_class(self, instructor_id, class_id):
         with self.lock:

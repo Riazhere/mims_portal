@@ -5,6 +5,8 @@ Independent project by Riaz Ijaz; not owned, managed, or officially endorsed by 
 ```
 mims_portal/
 ├── app.py                  Starts the app, security checks, error messages
+├── server.py               Local WSGI entry point for hosted Flask services
+├── cloudflare_worker.py    Cloudflare Worker entry point
 ├── config.py               Reads settings from .env
 ├── auth.py                 Login, logout, @admin_required
 ├── admin.py                Teacher pages: classes, students, attendance, marks, downloads
@@ -13,7 +15,7 @@ mims_portal/
 ├── recognition.py          Attendance and assessment commendations
 ├── importer.py             Reads your existing Excel registers
 ├── instructor.json         Public creator profile
-├── requirements.txt        Python packages
+├── requirements-render.txt Python packages for traditional Flask hosts
 ├── .env.example            Settings template (copy to .env)
 ├── .gitignore              Keeps .env and student data off GitHub
 ├── .python-version         Python version for Render
@@ -21,7 +23,12 @@ mims_portal/
 ├── storage/
 │   ├── __init__.py
 │   ├── base.py             Rules for classes, attendance, marks (knows nothing about Excel)
-│   └── excel_storage.py    Reads and writes the .xlsx files
+│   ├── excel_storage.py    Reads and writes the .xlsx files
+│   └── d1_storage.py       Request-local class snapshot for Cloudflare D1
+├── migrations/             Cloudflare D1 relational schema
+├── scripts/                Local password-hash and data-export helpers
+├── pyproject.toml          Cloudflare Python Worker dependencies
+├── wrangler.toml           Cloudflare D1, R2 and Worker configuration
 ├── templates/
 │   ├── base.html           Navbar, logo, footer, toasts, confirm box
 │   ├── about.html          Public creator profile
@@ -60,14 +67,14 @@ Windows (Command Prompt):
 ```
 python -m venv venv
 venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-render.txt
 copy .env.example .env
 ```
 macOS / Linux:
 ```
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-render.txt
 cp .env.example .env
 ```
 3. **Logo:** save your image as `static/images/mims_logo.png` (square PNG, about 256 x 256).
@@ -100,7 +107,9 @@ session total. A missing status is shown as "Not recorded" (not Absent) but is n
 for the percentage; Leave does not count as Present. The calculation is in
 `attendance_summary` in `storage/base.py`.
 
-Changes are written to Excel when you press a Save, Add or Delete button.
+When running locally or on a traditional Flask host, changes are written to Excel
+when you press a Save, Add or Delete button. The Cloudflare deployment writes class
+records to D1 and keeps version snapshots, pending imports, and owner backups in R2.
 Ticking a box alone does not save it; the page warns you if you try to leave.
 
 The Student Portal, About the Creator, and About this Portal are separate public pages.
@@ -157,10 +166,15 @@ the original `<class-id>.xlsx` filename. The downloadable ZIP contains every cur
 workbook and `instructors.json` (password hashes and class assignments); keep it private.
 Local backups cannot protect against disk loss, so keep a downloaded copy off the computer.
 
-**Data locations:** by default, class workbooks are in `data/classes/`; the most recent
+**Local data locations:** by default, class workbooks are in `data/classes/`; the most recent
 pre-save copies are in `data/backups/`, older versions in `data/backups/versions/`, deleted
 classes in `data/trash/`, pending imports in `data/imports/`, and instructor-account metadata
 in `data/instructors.json`. Set `DATA_DIR` in `.env` to move all of these together.
+
+**Cloudflare data locations:** class records and instructor-account hashes are stored in
+D1. Per-class prior versions and downloaded owner backup ZIPs are stored in the private
+R2 bucket; pending Excel imports are stored there for up to 24 hours. The Cloudflare Worker
+does not use the local `data/` folder.
 
 **Switching to SQLite later:** write `storage/sqlite_storage.py` as a subclass of
 `PortalStorage` with `class_ids`, `get_class`, `save_class`, `delete_class` and the two
@@ -184,7 +198,7 @@ permits publishing attendance and marks through this lookup.
 unzip mims_portal.zip
 cd mims_portal
 mkvirtualenv mims --python=python3.12
-pip install -r requirements.txt
+pip install -r requirements-render.txt
 cp .env.example .env
 python -c "import secrets; print(secrets.token_hex(32))"
 nano .env
@@ -201,7 +215,7 @@ nano .env
 ```python
 import sys
 sys.path.insert(0, "/home/USERNAME/mims_portal")
-from app import app as application
+from server import app as application
 ```
 8. Press **Reload** and open your address. If it fails, read the **Error log** on the Web tab.
 
@@ -219,6 +233,70 @@ your Excel files would disappear. Use a paid instance with a persistent disk.
 
 A logo or `instructor.json` change must be committed and pushed to appear.
 
+### Option C: Cloudflare Workers with D1 and R2
+
+This option runs the existing Flask pages through Cloudflare's Python WSGI adapter.
+D1 is the source of truth for classes, students, attendance, marks, and instructor
+accounts; R2 holds class-version snapshots, owner backup ZIPs, and temporary imports.
+The Cloudflare runtime uses Python 3.13. Keep `.python-version` at 3.12 for Render;
+the commands below explicitly select Python 3.13 for this Worker project.
+
+**Windows note:** Keep the project on the same drive as uv's cache (usually `C:`).
+Pyodide can fail with `ModuleNotFoundError: No module named 'python'` when the
+project and cache are on different drives. For this project on `E:`, use a code-only
+copy on `C:` or run the commands from WSL. Do not copy `.env`, `.dev.vars`, or `data/`.
+
+1. Install Node.js and `uv`, then run `uv sync --python 3.13`.
+2. Create the Cloudflare resources:
+   ```powershell
+   uv run --python 3.13 pywrangler d1 create mims-portal
+   uv run --python 3.13 pywrangler r2 bucket create mims-portal-data
+   ```
+   Copy the D1 `database_id` returned by the first command into `wrangler.toml`.
+   The checked-in ID is only a local-development placeholder.
+3. Apply the schema and create the required secrets:
+   ```powershell
+   uv run --python 3.13 pywrangler d1 migrations apply mims-portal --remote
+   uv run --python 3.13 python scripts\hash_worker_password.py
+   uv run --python 3.13 pywrangler secret put ADMIN_PASSWORD_HASH
+   uv run --python 3.13 pywrangler secret put SECRET_KEY
+   ```
+   Paste the generated password hash into the first secret prompt. Generate a new
+   persistent session key locally with
+   `uv run --python 3.13 python -c "import secrets; print(secrets.token_hex(32))"`
+   and paste that into the second prompt. Never commit either value.
+4. For local Worker testing, copy `.dev.vars.example` to `.dev.vars`, use a separate
+   test password hash and key, then run:
+   ```powershell
+   uv run --python 3.13 pywrangler d1 migrations apply mims-portal --local
+   uv run --python 3.13 pywrangler dev
+   ```
+   Open the local address printed by Wrangler. When it works, deploy with:
+   ```powershell
+   uv run --python 3.13 pywrangler deploy
+   ```
+5. To migrate existing local Excel records, stop edits in the old portal and first make
+   an owner backup ZIP. Create a SQL file **outside this project**:
+   ```powershell
+   uv run --python 3.13 python scripts\export_excel_to_d1.py --output "$env:TEMP\mims-portal-migration.sql"
+   ```
+   Only after checking the destination D1 database is empty, apply that file:
+   ```powershell
+   uv run --python 3.13 pywrangler d1 execute mims-portal --remote --file "$env:TEMP\mims-portal-migration.sql"
+   ```
+   This explicitly uploads student names, attendance, marks, and instructor password
+   hashes to Cloudflare. Confirm you are allowed to store these records there. Keep the
+   original `data/` folder and its backups unchanged until the deployed portal has been
+   checked; then securely remove the temporary SQL file. The export refuses output paths
+   inside the project to help keep student data out of Git.
+6. The student lookup remains public and shows marks/attendance to visitors who know
+   the student's name, class, and assigned instructor. Add Cloudflare rate-limiting
+   rules for `/search` and `/login` before public launch; the app's in-memory limiter
+   does not coordinate across Worker isolates.
+
+Cloudflare runs the Worker on HTTPS by default. Do not copy `.env`, `.dev.vars`, `data/`,
+or the generated migration SQL into the public repository.
+
 ### Safety checklist
 - [ ] Unique owner password of at least 16 characters; instructors have separate accounts
 - [ ] `PRODUCTION=true`, long `SECRET_KEY`, debug off, address starts with `https://`
@@ -230,7 +308,7 @@ A logo or `instructor.json` change must be committed and pushed to appear.
 | Problem | Fix |
 |---|---|
 | `ADMIN_PASSWORD is not set` | Copy `.env.example` to `.env` |
-| `No module named flask` | Activate the virtual environment, then `pip install -r requirements.txt` |
+| `No module named flask` | Activate the virtual environment, then `pip install -r requirements-render.txt` |
 | "NOT saved. Close the Excel file" | Close that class file in Excel and save again |
 | Logged out after restart | Put a `SECRET_KEY` in `.env` |
 | Login page repeats online or locally | `PRODUCTION=true` needs HTTPS; use `false` on your computer |

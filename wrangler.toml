@@ -1,0 +1,21 @@
+name = "mims-portal-attendance-marks"
+main = "cloudflare_worker.py"
+compatibility_date = "2026-09-02"
+compatibility_flags = ["python_workers"]
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mims-portal"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "R2"
+bucket_name = "mims-portal-data"
+
+[triggers]
+crons = ["0 4 * * *"]
+
+[assets]
+directory = "./static"

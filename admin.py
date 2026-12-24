@@ -297,15 +297,38 @@ def upload_path(token):
     if not re.fullmatch(r"[0-9a-f]{32}", token or ""):
         raise StorageError("Please upload the file again.")
     folder = current_app.config["DATA_DIR"] / "imports"
-    folder.mkdir(parents=True, exist_ok=True)
     return folder / f"{token}.json"
 
 
+def save_upload(token, sheets):
+    request_state = current_app.extensions.get("cloudflare_request")
+    if request_state is not None:
+        request_state.save_upload(token, sheets)
+        return
+    path = upload_path(token)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for old in path.parent.glob("*.json"):
+        if time.time() - old.stat().st_mtime > 86400:
+            old.unlink(missing_ok=True)
+    path.write_text(json.dumps(sheets), "utf-8")
+
+
 def load_upload(token):
+    request_state = current_app.extensions.get("cloudflare_request")
+    if request_state is not None:
+        return request_state.load_upload(token)
     path = upload_path(token)
     if not path.exists():
         raise StorageError("The upload has expired. Please choose the file again.")
     return json.loads(path.read_text("utf-8"))
+
+
+def delete_upload(token):
+    request_state = current_app.extensions.get("cloudflare_request")
+    if request_state is not None:
+        request_state.delete_upload(token)
+        return
+    upload_path(token).unlink(missing_ok=True)
 
 
 @admin_bp.route("/class/<class_id>/import", methods=["GET", "POST"])
@@ -324,11 +347,7 @@ def import_excel(class_id):
             flash(str(error), "danger")
             return redirect(url_for("admin.import_excel", class_id=class_id))
         token = secrets.token_hex(16)
-        path = upload_path(token)
-        for old in path.parent.glob("*.json"):          # tidy up yesterday's uploads
-            if time.time() - old.stat().st_mtime > 86400:
-                old.unlink(missing_ok=True)
-        path.write_text(json.dumps(sheets), "utf-8")
+        save_upload(token, sheets)
         return redirect(url_for("admin.import_columns", class_id=class_id, token=token))
     return render_template("admin/import.html", c=c, tab="import_excel")
 
@@ -366,7 +385,7 @@ def import_columns(class_id, token):
                 flash(f"Imported: {len(report['new'])} new student(s), {report['attendance']} "
                       f"attendance entries, {report['marks']} marks.", "success")
                 if len(sheets) == 1:
-                    upload_path(token).unlink(missing_ok=True)
+                    delete_upload(token)
                     return redirect(url_for("admin.students", class_id=class_id))
                 return redirect(url_for("admin.import_columns", class_id=class_id,
                                         token=token, sheet=sheet))
@@ -395,5 +414,9 @@ def download_class(class_id):
 @owner_required
 def backup():
     """One Excel file per class, packed in a single zip."""
-    return send_file(BytesIO(store().export_all()), as_attachment=True,
-                     download_name=f"MIMS_backup_{today()}.zip")
+    filename = f"MIMS_backup_{today()}.zip"
+    content = store().export_all(current_app.accounts.backup_records())
+    request_state = current_app.extensions.get("cloudflare_request")
+    if request_state is not None:
+        request_state.save_backup(filename, content)
+    return send_file(BytesIO(content), as_attachment=True, download_name=filename)
