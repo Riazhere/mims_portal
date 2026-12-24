@@ -4,23 +4,19 @@ import logging
 import re
 import secrets
 import time
-from datetime import datetime, timezone
 from urllib.parse import urlparse
 
-from js import Object
-from pyodide.ffi import to_js
 from workers import Response, WorkerEntrypoint, wsgi
 
 from accounts import InstructorAccounts
 from app import create_app
+from storage.d1_imports import deserialize_import, serialize_import
 from storage.d1_storage import D1Storage
 from storage import StorageError
 
 logger = logging.getLogger(__name__)
 IMPORT_TOKEN_PATH = re.compile(r"^/admin/class/[a-z0-9-]{1,60}/import/([0-9a-f]{32})$")
 UPLOAD_TTL_SECONDS = 24 * 60 * 60
-CLASS_VERSION_LIMIT = 50
-BACKUP_LIMIT = 30
 
 
 class WorkerConfigurationError(RuntimeError):
@@ -38,7 +34,6 @@ class RequestPersistence:
         self.pending_imports = {}
         self.imports_to_save = set()
         self.deleted_imports = set()
-        self.backup = None
 
     def save_upload(self, token, sheets):
         self.pending_imports[token] = {"created_at": time.time(), "sheets": sheets}
@@ -56,13 +51,6 @@ class RequestPersistence:
         self.pending_imports.pop(token, None)
         self.imports_to_save.discard(token)
         self.deleted_imports.add(token)
-
-    def save_backup(self, filename, content):
-        self.backup = (filename, content)
-
-
-def _js_object(values):
-    return to_js(values, dict_converter=Object.fromEntries)
 
 
 def _binding_text(env, name, default=""):
@@ -86,7 +74,7 @@ class Default(WorkerEntrypoint):
                 {
                     "CLOUDFLARE_WORKERS": True,
                     "PRODUCTION": True,
-                    "DATA_DIR": "Cloudflare D1 and R2",
+                    "DATA_DIR": "Cloudflare D1",
                 },
                 storage=storage,
                 accounts=accounts,
@@ -206,22 +194,26 @@ class Default(WorkerEntrypoint):
         if not match:
             return
         token = match.group(1)
-        value = await self.env.R2.get(f"pending-imports/{token}.json")
-        if value is None:
+        result = await self.env.DB.prepare(
+            "SELECT chunk_index, payload FROM pending_import_chunks "
+            "WHERE token = ? ORDER BY chunk_index"
+        ).bind(token).all()
+        rows = list(result.results)
+        if not rows:
             return
-        payload = json.loads(await value.text())
+        if [int(row.chunk_index) for row in rows] != list(range(len(rows))):
+            raise RuntimeError("A staged Excel import is incomplete.")
+        payload = deserialize_import([str(row.payload) for row in rows])
         if time.time() - float(payload["created_at"]) > UPLOAD_TTL_SECONDS:
-            await self.env.R2.delete(f"pending-imports/{token}.json")
+            await self.env.DB.prepare(
+                "DELETE FROM pending_import_chunks WHERE token = ?"
+            ).bind(token).run()
             return
         request_state.pending_imports[token] = payload
 
     async def _commit(self, storage, accounts, request_state):
-        db, bucket = self.env.DB, self.env.R2
+        db = self.env.DB
         changes = storage.pending_changes()
-
-        for change in changes:
-            if change["previous"] is not None:
-                await self._save_class_version(bucket, change["id"], change["previous"])
 
         for change in changes:
             results = await db.batch(self._class_statements(db, change))
@@ -247,16 +239,25 @@ class Default(WorkerEntrypoint):
             accounts.version = 1 if accounts.version is None else accounts.version + 1
             accounts.mark_committed()
 
+        import_statements = []
         for token in request_state.deleted_imports:
-            await bucket.delete(f"pending-imports/{token}.json")
+            import_statements.append(db.prepare(
+                "DELETE FROM pending_import_chunks WHERE token = ?"
+            ).bind(token))
         for token in request_state.imports_to_save:
             payload = request_state.pending_imports[token]
-            await bucket.put(f"pending-imports/{token}.json", json.dumps(payload))
-
-        if request_state.backup:
-            filename, content = request_state.backup
-            await bucket.put(f"backups/{filename}", content)
-            await self._trim_objects(bucket, "backups/", BACKUP_LIMIT)
+            import_statements.append(db.prepare(
+                "DELETE FROM pending_import_chunks WHERE token = ?"
+            ).bind(token))
+            import_statements.extend(
+                db.prepare(
+                    "INSERT INTO pending_import_chunks "
+                    "(token, chunk_index, payload, created_at) VALUES (?, ?, ?, ?)"
+                ).bind(token, index, chunk, payload["created_at"])
+                for index, chunk in enumerate(serialize_import(payload))
+            )
+        if import_statements:
+            await db.batch(import_statements)
 
     def _class_statements(self, db, change):
         class_id, version = change["id"], change["version"]
@@ -322,27 +323,10 @@ class Default(WorkerEntrypoint):
                 table, columns, rows, class_id, token)
         ]
 
-    async def _save_class_version(self, bucket, class_id, data):
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        prefix = f"versions/{class_id}/"
-        await bucket.put(f"{prefix}{stamp}.json", json.dumps(data, separators=(",", ":")))
-        await self._trim_objects(bucket, prefix, CLASS_VERSION_LIMIT)
-
-    async def _trim_objects(self, bucket, prefix, limit):
-        result = await bucket.list(_js_object({"prefix": prefix, "limit": 1000}))
-        keys = sorted(str(item.key) for item in result.objects)
-        for key in keys[:-limit]:
-            await bucket.delete(key)
-
     async def scheduled(self, controller, env, ctx):
-        result = await env.R2.list(_js_object({
-            "prefix": "pending-imports/",
-            "limit": 1000,
-        }))
-        now = time.time()
-        for item in result.objects:
-            if now - float(item.uploaded.getTime()) / 1000 > UPLOAD_TTL_SECONDS:
-                await env.R2.delete(str(item.key))
+        await env.DB.prepare(
+            "DELETE FROM pending_import_chunks WHERE created_at < ?"
+        ).bind(time.time() - UPLOAD_TTL_SECONDS).run()
 
 
 class _D1InstructorAccounts(InstructorAccounts):

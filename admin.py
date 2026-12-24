@@ -416,7 +416,4 @@ def backup():
     """One Excel file per class, packed in a single zip."""
     filename = f"MIMS_backup_{today()}.zip"
     content = store().export_all(current_app.accounts.backup_records())
-    request_state = current_app.extensions.get("cloudflare_request")
-    if request_state is not None:
-        request_state.save_backup(filename, content)
     return send_file(BytesIO(content), as_attachment=True, download_name=filename)

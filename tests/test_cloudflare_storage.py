@@ -8,6 +8,11 @@ from accounts import InstructorAccounts
 from app import create_app
 from config import load_config
 from scripts.export_excel_to_d1 import statements_for_class
+from storage.d1_imports import (
+    IMPORT_CHUNK_CHARS,
+    deserialize_import,
+    serialize_import,
+)
 from storage.d1_storage import D1Storage
 
 
@@ -99,6 +104,40 @@ class D1StorageTest(unittest.TestCase):
         self.assertEqual(stored, "Ayesha O'Neil")
         self.assertEqual(db.execute("SELECT name FROM classes").fetchone()[0],
                          "O'Connor's class")
+
+
+class D1PendingImportTest(unittest.TestCase):
+    def test_large_unicode_import_round_trips_in_d1_sized_chunks(self):
+        payload = {
+            "created_at": 1.0,
+            "sheets": {
+                "Attendance 💜": [["student", "name"], ["1", "é" * IMPORT_CHUNK_CHARS]]
+            },
+        }
+
+        chunks = serialize_import(payload)
+
+        self.assertGreater(len(chunks), 1)
+        self.assertTrue(all(
+            len(chunk.encode("utf-8")) <= IMPORT_CHUNK_CHARS for chunk in chunks
+        ))
+        self.assertEqual(deserialize_import(chunks), payload)
+
+    def test_migration_creates_expiring_import_chunk_table(self):
+        db = sqlite3.connect(":memory:")
+        db.executescript(Path("migrations/0001_initial.sql").read_text(encoding="utf-8"))
+        db.executescript(Path("migrations/0002_pending_import_chunks.sql").read_text(
+            encoding="utf-8"))
+
+        db.execute(
+            "INSERT INTO pending_import_chunks (token, chunk_index, payload, created_at) "
+            "VALUES (?, ?, ?, ?)",
+            ("a" * 32, 0, '{"created_at":1,"sheets":{}}', 1.0),
+        )
+        self.assertEqual(
+            db.execute("SELECT COUNT(*) FROM pending_import_chunks").fetchone()[0],
+            1,
+        )
 
 
 class CloudflareConfigTest(unittest.TestCase):

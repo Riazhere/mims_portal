@@ -28,7 +28,7 @@ mims_portal/
 ├── migrations/             Cloudflare D1 relational schema
 ├── scripts/                Local password-hash and data-export helpers
 ├── pyproject.toml          Cloudflare Python Worker dependencies
-├── wrangler.toml           Cloudflare D1, R2 and Worker configuration
+├── wrangler.toml           Cloudflare D1 and Worker configuration
 ├── templates/
 │   ├── base.html           Navbar, logo, footer, toasts, confirm box
 │   ├── about.html          Public creator profile
@@ -109,7 +109,9 @@ for the percentage; Leave does not count as Present. The calculation is in
 
 When running locally or on a traditional Flask host, changes are written to Excel
 when you press a Save, Add or Delete button. The Cloudflare deployment writes class
-records to D1 and keeps version snapshots, pending imports, and owner backups in R2.
+records and temporary Excel imports to D1. Owner backups are downloaded directly by the
+browser and are not retained by the Worker. D1 Time Travel provides point-in-time recovery
+for the last 7 days on the Free plan.
 Ticking a box alone does not save it; the page warns you if you try to leave.
 
 The Student Portal, About the Creator, and About this Portal are separate public pages.
@@ -171,10 +173,11 @@ pre-save copies are in `data/backups/`, older versions in `data/backups/versions
 classes in `data/trash/`, pending imports in `data/imports/`, and instructor-account metadata
 in `data/instructors.json`. Set `DATA_DIR` in `.env` to move all of these together.
 
-**Cloudflare data locations:** class records and instructor-account hashes are stored in
-D1. Per-class prior versions and downloaded owner backup ZIPs are stored in the private
-R2 bucket; pending Excel imports are stored there for up to 24 hours. The Cloudflare Worker
-does not use the local `data/` folder.
+**Cloudflare data locations:** class records, instructor-account hashes, and temporary
+Excel-import data are stored in D1. Pending imports are deleted after 24 hours. The owner
+backup ZIP is returned to your browser and is not retained in Cloudflare storage. D1 Time
+Travel keeps a 7-day recovery window on the Free plan; download backups regularly and store
+them somewhere separate from Cloudflare. The Worker does not use the local `data/` folder.
 
 **Switching to SQLite later:** write `storage/sqlite_storage.py` as a subclass of
 `PortalStorage` with `class_ids`, `get_class`, `save_class`, `delete_class` and the two
@@ -233,13 +236,17 @@ your Excel files would disappear. Use a paid instance with a persistent disk.
 
 A logo or `instructor.json` change must be committed and pushed to appear.
 
-### Option C: Cloudflare Workers with D1 and R2
+### Option C: Cloudflare Workers with D1 (Free plan)
 
 This option runs the existing Flask pages through Cloudflare's Python WSGI adapter.
-D1 is the source of truth for classes, students, attendance, marks, and instructor
-accounts; R2 holds class-version snapshots, owner backup ZIPs, and temporary imports.
-The Cloudflare runtime uses Python 3.13. Keep `.python-version` at 3.12 for Render;
-the commands below explicitly select Python 3.13 for this Worker project.
+D1 stores classes, students, attendance, marks, instructor accounts, and short-lived
+Excel imports. It does not use R2 or require an R2 subscription. Class-version snapshots
+and stored ZIP copies are not retained; use D1's 7-day Time Travel recovery and download
+owner backups regularly. The Cloudflare runtime uses Python 3.13. Keep `.python-version`
+at 3.12 for Render; the commands below explicitly select Python 3.13 for this Worker.
+Workers Free and D1 have usage and storage limits; requests can fail when those limits are
+reached. See Cloudflare's [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/)
+and [D1 limits](https://developers.cloudflare.com/d1/platform/limits/).
 
 **Windows note:** Keep the project on the same drive as uv's cache (usually `C:`).
 Pyodide can fail with `ModuleNotFoundError: No module named 'python'` when the
@@ -250,10 +257,8 @@ copy on `C:` or run the commands from WSL. Do not copy `.env`, `.dev.vars`, or `
 2. Create the Cloudflare resources:
    ```powershell
    uv run --python 3.13 pywrangler d1 create mims-portal
-   uv run --python 3.13 pywrangler r2 bucket create mims-portal-data
    ```
    Copy the D1 `database_id` returned by the first command into `wrangler.toml`.
-   The checked-in ID is only a local-development placeholder.
 3. Apply the schema and create the required secrets:
    ```powershell
    uv run --python 3.13 pywrangler d1 migrations apply mims-portal --remote
