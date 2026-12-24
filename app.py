@@ -100,7 +100,9 @@ def create_app(overrides=None, *, storage=None, accounts=None, environment=None)
             instructor["bio"] = (
                 "Creator of this independent attendance and marks portal."
             )
-        has_logo = (BASE_DIR / "static" / "images" / "mims_logo.png").exists()
+        has_logo = app.config.get("CLOUDFLARE_WORKERS") or (
+            BASE_DIR / "static" / "images" / "mims_logo.png"
+        ).exists()
         logo = "images/mims_logo.png" if has_logo else "images/mims_logo_placeholder.svg"
         return {"csrf_token": csrf_token, "instructor": instructor, "logo_file": logo}
 

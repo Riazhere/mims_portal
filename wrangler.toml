@@ -1,5 +1,6 @@
 name = "mims-portal-attendance-marks"
 main = "cloudflare_worker.py"
+account_id = "4073e093a65a28e21ca4c07eefa815f1"
 compatibility_date = "2026-09-02"
 compatibility_flags = ["python_workers"]
 workers_dev = true

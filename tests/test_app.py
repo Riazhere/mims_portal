@@ -91,6 +91,18 @@ class PortalTest(unittest.TestCase):
             about.text,
         )
 
+    def test_worker_uses_logo_from_assets_binding_without_local_file(self):
+        with patch("app.BASE_DIR", Path(self.folder.name)):
+            worker_app = create_app({
+                "CLOUDFLARE_WORKERS": True,
+                "DATA_DIR": Path(self.folder.name),
+                "TESTING": True,
+            })
+            response = worker_app.test_client().get("/login")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('src="/images/mims_logo.png"', response.text)
+
     def test_gradebook_shows_class_roster_marks_and_attendance(self):
         cid, (ayesha, bilal) = self.make_class()
         base = f"/admin/class/{cid}"
