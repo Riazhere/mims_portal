@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Student Portal{% endblock %}
+{% set colours = {'Present': 'success', 'Absent': 'danger', 'Leave': 'warning'} %}
+
+{% block content %}
+<div class="page-intro">
+  <h1 class="h3">Student Attendance and Marks</h1>
+  <p class="text-secondary mb-0">
+    Enter your name, then select your class and instructor. Search results include attendance
+    and marks and are visible to anyone who can access this portal.
+  </p>
+</div>
+
+<form class="card card-body" action="{{ url_for('student.search') }}" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-md">
+      <label for="q" class="form-label">Student name</label>
+      <input id="q" name="q" class="form-control form-control-lg" value="{{ q or '' }}"
+             minlength="2" required {% if results is none %}autofocus{% endif %}>
+    </div>
+    <div class="col-md-3">
+      <label for="class_id" class="form-label">Class</label>
+      <select id="class_id" name="class_id" class="form-select form-select-lg"
+              data-student-class required>
+        <option value="">Select a class</option>
+        {% for c in classes %}
+        <option value="{{ c.id }}" {% if c.id == class_id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label for="instructor_id" class="form-label">Instructor</label>
+      <select id="instructor_id" name="instructor_id" class="form-select form-select-lg"
+              data-student-instructor required>
+        <option value="">Select an instructor</option>
+        {% for person in instructors %}
+        <option value="{{ person.id }}" data-class-ids="{{ person.class_ids|join(',') }}"
+                {% if person.id == instructor_id %}selected{% endif %}>{{ person.username }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-auto"><button class="btn btn-primary btn-lg w-100">Search</button></div>
+  </div>
+</form>
+
+{% if message %}<div class="alert alert-info mt-3" role="status">{{ message }}</div>{% endif %}
+
+{% for r in results or [] %}
+  {% set a = r.attendance %}
+  <article class="card mt-4">
+    <div class="card-header card-title-bar">
+      <h2 class="h5 mb-0">{{ r.student.name }}</h2>
+      <div>Roll No {{ r.student.roll }} &middot; {{ r.class_name }}</div>
+    </div>
+    <div class="card-body">
+      {% if r.recognition %}
+      <div class="alert alert-success" role="status">
+        <h3 class="h6 mb-2">Student recognition</h3>
+        <ul class="mb-0">
+          {% for badge in r.recognition %}
+          <li>{{ badge.label }} — {{ badge.percent|num }}%</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      <h3 class="h6">Attendance</h3>
+      <div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-2 text-center mb-3">
+        <div class="col"><div class="stat">{{ a.total }}<small>Class Sessions</small></div></div>
+        <div class="col"><div class="stat text-success">{{ a.Present }}<small>Present</small></div></div>
+        <div class="col"><div class="stat text-danger">{{ a.Absent }}<small>Absent</small></div></div>
+        <div class="col"><div class="stat text-amber">{{ a.Leave }}<small>Leave</small></div></div>
+        <div class="col"><div class="stat">{{ a.unmarked }}<small>Not Recorded</small></div></div>
+        <div class="col"><div class="stat">{{ a.percent|num ~ '%' if a.percent is not none else '—' }}<small>Attendance</small></div></div>
+      </div>
+
+      <details class="mb-3">
+        <summary>Date-wise history ({{ a.history|length }})</summary>
+        <div class="table-responsive history">
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Date</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for day, status in a.history %}
+                <tr><td>{{ day }}</td><td><span class="badge text-bg-{{ colours[status] }}">{{ status }}</span></td></tr>
+              {% else %}
+                <tr><td colspan="2">No attendance recorded yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <div class="row g-3">
+        {% for kind, heading in [('Quiz', 'Quiz marks'), ('Assignment', 'Assignment marks'), ('Midterm', 'Midterm (Mids) marks')] %}
+        <div class="col-lg-4">
+          <h3 class="h6">{{ heading }}</h3>
+          <table class="table table-sm">
+            <tbody>
+              {% for title, got, total in r.marks[kind] %}
+                <tr><td>{{ title }}</td>
+                    <td class="text-end fw-semibold">{{ got|num if got is not none else '—' }} / {{ total|num }}</td></tr>
+              {% else %}
+                <tr><td class="text-secondary">Nothing yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </article>
+{% endfor %}
+
+{% endblock %}

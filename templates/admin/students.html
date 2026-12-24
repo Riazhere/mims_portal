@@ -1,0 +1,60 @@
+{% extends "admin/class_base.html" %}
+{% block panel %}
+<form method="post" class="card card-body mb-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-2">
+    <div class="col-sm-3"><input name="roll" class="form-control" placeholder="Roll No" aria-label="Roll number" maxlength="30" required></div>
+    <div class="col-sm"><input name="name" class="form-control" placeholder="Student name" aria-label="Student name" maxlength="80" required></div>
+    <div class="col-sm-auto"><button class="btn btn-primary w-100">Add student</button></div>
+  </div>
+</form>
+
+<details class="card card-body mb-3">
+  <summary>Add many students at once</summary>
+  <form method="post" class="mt-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="bulk" class="form-label">One student per line: <code>Roll, Name</code> (you can paste two columns from Excel)</label>
+    <textarea id="bulk" name="bulk" rows="5" class="form-control mb-2" placeholder="1, Ayesha Khan&#10;2, Bilal Ahmed" required></textarea>
+    <button class="btn btn-primary">Add all</button>
+  </form>
+</details>
+
+<div class="card mb-4">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Roll No</th><th>Name</th><th class="text-end">Actions</th></tr></thead>
+      <tbody>
+        {% for s in c.students %}
+        <tr>
+          <td>{{ s.roll }}</td><td>{{ s.name }}</td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.edit_student', class_id=c.id, student_id=s.id) }}">Edit</a>
+            <form method="post" class="d-inline" action="{{ url_for('admin.delete_student', class_id=c.id, student_id=s.id) }}"
+                  data-confirm="Remove {{ s.name }}? Their attendance and marks in this class will also be deleted.">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-danger">Remove</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3">No students yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<details class="card card-body">
+  <summary>Class settings</summary>
+  <form method="post" action="{{ url_for('admin.rename_class', class_id=c.id) }}" class="input-group my-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input name="name" class="form-control" value="{{ c.name }}" aria-label="Class name" maxlength="60" required>
+    <button class="btn btn-outline-primary">Rename</button>
+  </form>
+  <form method="post" action="{{ url_for('admin.delete_class', class_id=c.id) }}"
+        data-confirm="Delete the class {{ c.name }} with all its students, attendance and marks?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-outline-danger">Delete this class</button>
+  </form>
+</details>
+{% endblock %}

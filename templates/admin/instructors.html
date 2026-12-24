@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Instructor Access{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <h1 class="h3">Instructor access</h1>
+  <p class="text-secondary mb-0">Create individual logins and assign each instructor only the classes they manage.</p>
+</div>
+
+<form method="post" class="card card-body mb-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2 class="h5">Add instructor</h2>
+  <div class="row g-3">
+    <div class="col-md-5">
+      <label for="username" class="form-label">Username</label>
+      <input id="username" name="username" class="form-control" maxlength="60" required>
+    </div>
+    <div class="col-md-7">
+      <label for="password" class="form-label">Initial password (16+ characters)</label>
+      <input id="password" name="password" type="password" class="form-control"
+             minlength="16" autocomplete="new-password" required>
+    </div>
+    <fieldset class="col-12">
+      <legend class="form-label">Classes this instructor can access</legend>
+      <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-2">
+        {% for c in classes %}
+        <div class="col">
+          <label class="form-check border rounded p-2">
+            <input class="form-check-input ms-0 me-2" type="checkbox" name="class_ids" value="{{ c.id }}">
+            <span class="form-check-label">{{ c.name }}</span>
+          </label>
+        </div>
+        {% else %}
+        <p class="text-secondary">Create a class before adding instructor accounts.</p>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="col-12"><button class="btn btn-primary">Create instructor login</button></div>
+  </div>
+  <p class="small text-secondary mt-3 mb-0">Passwords are stored as one-way hashes. Share each initial password privately.</p>
+</form>
+
+<h2 class="h5 mb-3">Existing instructor accounts</h2>
+{% for instructor in instructors %}
+<form method="post" action="{{ url_for('admin.update_instructor', instructor_id=instructor.id) }}"
+      class="card card-body mb-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h3 class="h6 mb-0">{{ instructor.username }}</h3>
+    <label class="form-check">
+      <input class="form-check-input" type="checkbox" name="active" {% if instructor.active %}checked{% endif %}>
+      <span class="form-check-label">Account enabled</span>
+    </label>
+  </div>
+  <fieldset>
+    <legend class="form-label">Assigned classes</legend>
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-2">
+      {% for c in classes %}
+      <div class="col">
+        <label class="form-check border rounded p-2">
+          <input class="form-check-input ms-0 me-2" type="checkbox" name="class_ids" value="{{ c.id }}"
+                 {% if c.id in instructor.class_ids %}checked{% endif %}>
+          <span class="form-check-label">{{ c.name }}</span>
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <div class="row g-2 align-items-end mt-2">
+    <div class="col-md-6">
+      <label for="password-{{ instructor.id }}" class="form-label">Reset password (optional)</label>
+      <input id="password-{{ instructor.id }}" name="password" type="password" class="form-control"
+             minlength="16" autocomplete="new-password" placeholder="Leave blank to keep current password">
+    </div>
+    <div class="col-md-auto"><button class="btn btn-outline-primary">Save access</button></div>
+  </div>
+</form>
+{% else %}
+<div class="alert alert-secondary">No additional instructor accounts have been created.</div>
+{% endfor %}
+{% endblock %}

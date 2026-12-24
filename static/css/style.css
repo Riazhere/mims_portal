@@ -1,0 +1,136 @@
+/* Formal purple and white institute palette */
+:root {
+  --purple: #54215f;
+  --purple-dark: #3d1748;
+  --ink: #332b38;
+  --muted: #706677;
+  --soft: #f8f6f9;
+  --line: #e3dbe7;
+  --surface: #fff;
+}
+body {
+  background: var(--soft);
+  color: var(--ink);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+h1, h2, h3 { color: var(--purple-dark); font-weight: 650; letter-spacing: -.015em; }
+main.container { max-width: 1320px; }
+.page-intro { margin-bottom: 1.25rem; }
+.page-intro h1 { margin-bottom: .35rem; }
+
+/* Header and footer */
+.app-navbar {
+  background: var(--purple-dark);
+  border-bottom: 3px solid var(--purple);
+  box-shadow: 0 2px 10px #3d17481c;
+  --bs-navbar-color: #fff;
+}
+.app-navbar .nav-link { color: #fff; }
+.app-navbar .nav-link:hover, .app-navbar .nav-link:focus { color: #e5d7eb; }
+.app-navbar small { font-size: .72rem; }
+.logo {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 8px;
+  padding: 2px;
+}
+.app-footer { background: var(--purple-dark); color: #f1eaf3; font-size: .875rem; }
+
+/* Cards */
+.card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 3px 14px #3d17480a;
+  overflow: hidden;
+}
+.card-header, .card-footer { background: #fbf9fc; border-color: var(--line); }
+.card-title-bar { background: var(--purple-dark); color: #fff; }
+.card-title-bar h2 { color: #fff; }
+summary { cursor: pointer; font-weight: 600; color: var(--purple); }
+
+/* Controls */
+.form-label { color: #463b4b; font-weight: 600; }
+.form-control, .form-select {
+  border-color: #d4c9dc;
+  border-radius: 8px;
+  min-height: 2.65rem;
+}
+.form-control:focus, .form-select:focus {
+  border-color: #9a74a5;
+  box-shadow: 0 0 0 .2rem #54215f20;
+}
+.btn { border-radius: 8px; font-weight: 600; }
+.btn-primary { --bs-btn-bg: var(--purple); --bs-btn-border-color: var(--purple);
+  --bs-btn-hover-bg: var(--purple-dark); --bs-btn-hover-border-color: var(--purple-dark);
+  --bs-btn-active-bg: var(--purple-dark); --bs-btn-active-border-color: var(--purple-dark); }
+.btn-outline-primary { --bs-btn-color: var(--purple); --bs-btn-border-color: var(--purple);
+  --bs-btn-hover-bg: var(--purple); --bs-btn-hover-border-color: var(--purple);
+  --bs-btn-active-bg: var(--purple); --bs-btn-active-border-color: var(--purple); }
+.nav-pills {
+  gap: .25rem;
+  padding: .35rem;
+  background: #f0eaf3;
+  border-radius: 10px;
+  --bs-nav-pills-link-active-bg: var(--purple);
+  --bs-nav-link-color: var(--purple);
+}
+.nav-pills .nav-link { border-radius: 7px; font-weight: 600; }
+.badge-subject { background: var(--purple); }
+.linkedin-mark {
+  display: inline-flex;
+  width: 1.25rem;
+  height: 1.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: .2rem;
+  background: #0a66c2;
+  color: #fff;
+  font-family: Arial, sans-serif;
+  font-size: .9rem;
+  font-weight: 700;
+  letter-spacing: -.06em;
+  line-height: 1;
+}
+
+/* Darker amber text so "Leave" stays readable on white */
+.btn-outline-warning { --bs-btn-color: #7a5200; --bs-btn-border-color: #b37a00; }
+.text-amber { color: #8a5d00; }
+
+/* Tables, attendance and marks */
+.table { --bs-table-bg: var(--surface); --bs-table-color: var(--ink); }
+.table thead th {
+  background: #f0eaf3;
+  color: #463b4b;
+  font-size: .875rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.table > :not(caption) > * > * { border-color: var(--line); }
+.table-hover > tbody > tr:hover > * { --bs-table-bg-state: #faf7fb; }
+.status-group .btn { min-width: 5.5rem; }
+.mark-input { max-width: 7rem; }
+.save-bar { position: sticky; bottom: 0; background: #fff; z-index: 10; }
+.stat {
+  height: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: .65rem .45rem;
+  font-size: 1.45rem;
+  font-weight: 700;
+}
+.stat small { display: block; font-size: .75rem; color: var(--muted); font-weight: 600; }
+.history { max-height: 260px; overflow-y: auto; }
+
+/* Keyboard focus and small-screen controls */
+:focus-visible { outline: 3px solid #8b5b97; outline-offset: 2px; }
+@media (max-width: 575px) {
+  .status-group { width: 100%; }
+  .status-group .btn { min-width: 0; flex: 1; }
+  .page-intro h1 { font-size: 1.45rem; }
+  .save-bar { padding: .75rem; }
+}

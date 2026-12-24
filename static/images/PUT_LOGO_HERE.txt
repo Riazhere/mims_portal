@@ -1,0 +1,2 @@
+Save your logo in THIS folder with the exact name:  mims_logo.png
+A square PNG (for example 256 x 256) looks best. Then refresh the page.

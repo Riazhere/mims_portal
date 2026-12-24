@@ -1,0 +1,18 @@
+{% extends "admin/class_base.html" %}
+{% block panel %}
+<form method="post" enctype="multipart/form-data" class="card card-body">
+  <h2 class="h5">Import your existing register</h2>
+  <p class="mb-2">Use one row per student and one column per date or test, for example:</p>
+  <div class="table-responsive">
+    <table class="table table-sm table-bordered w-auto text-nowrap">
+      <tr><th>Roll No</th><th>Name</th><th>01/12/2026</th><th>Quiz 1 (10)</th><th>Assignment 1 (20)</th></tr>
+      <tr><td>1</td><td>Ayesha Khan</td><td>P</td><td>8</td><td>17</td></tr>
+    </table>
+  </div>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label for="file" class="form-label">Excel file (.xlsx)</label>
+  <input id="file" type="file" name="file" accept=".xlsx,.xlsm" class="form-control mb-3" required>
+  <div><button class="btn btn-primary">Upload and check</button></div>
+  <p class="text-secondary mt-2 mb-0">Nothing is saved until you confirm on the next screen.</p>
+</form>
+{% endblock %}

@@ -1,0 +1,17 @@
+<!-- Shared heading and tabs for the class screens -->
+{% extends "base.html" %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0 text-break">{{ c.name }}</h1>
+  <a class="btn btn-outline-primary btn-sm" href="{{ url_for('admin.download_class', class_id=c.id) }}">Download Excel</a>
+</div>
+<ul class="nav nav-pills mb-3">
+  {% for key, label in [('gradebook', 'Gradebook'), ('attendance', 'Attendance'), ('marks', 'Marks'), ('students', 'Students'), ('import_excel', 'Import Excel')] %}
+  <li class="nav-item">
+    <a class="nav-link {% if tab == key %}active{% endif %}" href="{{ url_for('admin.' ~ key, class_id=c.id) }}">{{ label }}</a>
+  </li>
+  {% endfor %}
+</ul>
+{% block panel %}{% endblock %}
+{% endblock %}

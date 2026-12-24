@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Problem{% endblock %}
+{% block content %}
+<div class="card card-body">
+  <h1 class="h4">Something is not right</h1>
+  <p>{{ message }}</p>
+  <div><a class="btn btn-primary" href="{{ url_for('student.home') }}">Go to home page</a></div>
+</div>
+{% endblock %}

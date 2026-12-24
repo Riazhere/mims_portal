@@ -1,0 +1,55 @@
+{% extends "admin/class_base.html" %}
+{% block panel %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h2 class="h5 mb-1">Student gradebook</h2>
+    <p class="text-secondary mb-0">Attendance percentage and marks for every student in this class.</p>
+    <p class="small text-secondary mb-0">Commendations: attendance at 70% or higher; quiz or assignment average at 60% or higher.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-primary" href="{{ url_for('admin.marks', class_id=c.id) }}">Enter marks</a>
+    <a class="btn btn-primary" href="{{ url_for('admin.import_excel', class_id=c.id) }}">Upload Excel</a>
+  </div>
+</div>
+
+<div class="table-responsive">
+  <table class="table table-sm table-striped table-bordered align-middle">
+    <thead>
+      <tr>
+        <th scope="col">Roll No</th>
+        <th scope="col">Student</th>
+        <th scope="col">Attendance<small class="d-block text-secondary">present / sessions</small></th>
+        <th scope="col">Recognition</th>
+        {% for a in assessments %}
+        <th scope="col">{{ a.type }}: {{ a.title }}<small class="d-block text-secondary">out of {{ a.total|num }}</small></th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ row.student.roll }}</td>
+        <th scope="row">{{ row.student.name }}</th>
+        <td>
+          <strong>{{ row.attendance.Present }} / {{ row.attendance.total }}</strong>
+          <small class="d-block text-secondary">{{ row.attendance.percent|num ~ '%' if row.attendance.percent is not none else 'No sessions' }}</small>
+          {% if row.attendance.unmarked %}<small class="d-block text-warning-emphasis">Not recorded: {{ row.attendance.unmarked }}</small>{% endif %}
+        </td>
+        <td>
+          {% for badge in row.recognition %}
+          <span class="badge text-bg-success d-block mb-1">{{ badge.label }} · {{ badge.percent|num }}%</span>
+          {% else %}
+          <span class="text-secondary">—</span>
+          {% endfor %}
+        </td>
+        {% for mark in row.marks %}
+        <td>{{ mark|num if mark is not none else '—' }}</td>
+        {% endfor %}
+      </tr>
+      {% else %}
+      <tr><td colspan="{{ 4 + assessments|length }}" class="text-secondary">No students yet. Add students on the Students tab.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

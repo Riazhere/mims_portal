@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}About this Portal{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <h1 class="h3">About this Portal</h1>
+  <p class="text-secondary mb-0">Purpose, features, ownership, and how portal records are handled.</p>
+</div>
+
+<div class="row g-3">
+  <section class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h5">An independent project</h2>
+        <p>
+          This attendance and marks portal is an independent project created and managed by
+          {{ instructor.name }}. It is not owned, operated, or officially endorsed by the
+          Modern Institute of Medical Sciences.
+        </p>
+        <p class="mb-0">
+          The MIMS name and logo identify the classes this portal is configured to serve; they do
+          not make this an official institute website.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h5">Student portal</h2>
+        <p>
+          Students enter their name and select the relevant class and assigned instructor to view
+          recorded attendance, quizzes, assignments, and other marks.
+        </p>
+        <p class="mb-0">
+          Student lookup does not require an individual login. Anyone who can access the portal
+          and make a matching search may see those records. Do not use this portal as a private
+          student-record system.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h5">Instructor tools</h2>
+        <p>
+          Instructors can take attendance, upload or enter marks, and review their assigned
+          classes in the gradebook. The portal owner creates instructor accounts and assigns
+          their class access; there is no public instructor registration.
+        </p>
+        <p class="mb-0">
+          The owner can update assignments, reset passwords, or disable an instructor account.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h5">Records and backups</h2>
+        <p>
+          Class records are maintained as Excel workbooks in the storage location configured by
+          the portal owner. The owner can download a backup containing the current class
+          workbooks and instructor-account metadata.
+        </p>
+        <p class="mb-0">
+          The owner is responsible for keeping backups in a separate, secure location and for
+          confirming that the portal's use complies with applicable institute policies.
+        </p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<p class="small text-secondary mt-3 mb-0">
+  For information about the creator, see <a href="{{ url_for('student.about') }}">About the Creator</a>.
+</p>
+{% endblock %}

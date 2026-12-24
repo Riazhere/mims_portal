@@ -1,0 +1,79 @@
+{% extends "admin/class_base.html" %}
+{% set roles = [('ignore', 'Do not import'), ('roll', 'Roll No'), ('name', 'Student name'),
+                ('date', 'Attendance date'), ('Quiz', 'Quiz'), ('Assignment', 'Assignment'),
+                ('Midterm', 'Midterm')] %}
+{% block panel %}
+<!-- Which sheet, and which row holds the column headings -->
+<form method="get" class="card card-body mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-sm-5"><label class="form-label" for="sheet">Sheet</label>
+      <select class="form-select" id="sheet" name="sheet">
+        {% for s in sheets %}<option {% if s == sheet %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select></div>
+    <div class="col-sm-3"><label class="form-label" for="header">Heading row number</label>
+      <input class="form-control" id="header" name="header" type="number" min="1" value="{{ header }}"></div>
+    <div class="col-sm-auto"><button class="btn btn-outline-primary">Read again</button></div>
+  </div>
+  {% if sheets|length > 1 %}
+  <!-- Changing sheet: the heading row is detected again -->
+  <div class="small mt-2">Other sheets:
+    {% for s in sheets if s != sheet %}<a class="me-2" href="{{ url_for('admin.import_columns', class_id=c.id, token=token, sheet=s) }}">{{ s }}</a>{% endfor %}
+  </div>
+  {% endif %}
+</form>
+
+{% if report %}
+  {% if report.problems %}
+  <div class="alert alert-danger" role="alert">
+    <strong>Nothing was saved. Please fix {{ report.problems|length }} problem(s):</strong>
+    <ul class="mb-0">{% for p in report.problems[:25] %}<li>{{ p }}</li>{% endfor %}</ul>
+  </div>
+  {% else %}
+  <div class="alert alert-success" role="status">
+    <strong>Ready to import.</strong>
+    {{ report.new|length }} new and {{ report.matched }} existing student(s),
+    {{ report.attendance }} attendance entries, {{ report.marks }} marks.
+    <strong>{{ report.changed }}</strong> existing value(s) will be replaced.
+    {% if report.new %}<details class="mt-1"><summary>New students</summary>{% for n in report.new %}<div>{{ n }}</div>{% endfor %}</details>{% endif %}
+  </div>
+  {% endif %}
+{% endif %}
+
+<form method="post" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="sheet" value="{{ sheet }}">
+  <input type="hidden" name="header" value="{{ header }}">
+  <div class="card-header">Columns are detected automatically. Review the preview, then press <strong>Import now</strong>.</div>
+  <ul class="list-group list-group-flush">
+    {% for col in columns %}
+    <li class="list-group-item">
+      <div class="row g-2 align-items-center">
+        <div class="col-md-4 text-break">
+          <strong>{{ col.letter }}: {{ col.header or '(no heading)' }}</strong>
+          <div class="small text-secondary">{{ col.sample }}</div>
+          {% if col.notice %}<div class="small text-warning">{{ col.notice }}</div>{% endif %}
+        </div>
+        <div class="col-md-3">
+          <select name="role_{{ col.index }}" class="form-select" data-role aria-label="Column {{ col.letter }} is">
+            {% for value, label in roles %}<option value="{{ value }}" {% if col.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select></div>
+        <div class="col-md-5">
+          <div data-for="date"><input type="date" name="date_{{ col.index }}" value="{{ col.date }}" class="form-control" aria-label="Date"></div>
+          <div data-for="test" class="input-group">
+            <input name="title_{{ col.index }}" value="{{ col.title }}" class="form-control" placeholder="Title" aria-label="Title">
+            <span class="input-group-text">out of</span>
+            <input name="total_{{ col.index }}" value="{{ col.total }}" class="form-control mark-input" inputmode="decimal" aria-label="Total marks">
+          </div>
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="card-footer save-bar d-flex gap-2">
+    <button name="action" value="check" class="btn btn-outline-primary btn-lg flex-fill">Check again</button>
+    {% if report and not report.problems %}
+    <button name="action" value="import" class="btn btn-primary btn-lg flex-fill" id="importButton">Import now</button>
+    {% endif %}
+  </div>
+</form>
+{% endblock %}

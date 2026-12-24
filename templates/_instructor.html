@@ -1,0 +1,19 @@
+<!-- Creator profile. Edit the text in instructor.json. -->
+<section class="card">
+  <div class="card-body">
+    <h2 class="h5">{{ instructor.name }}</h2>
+    <p class="text-secondary mb-2">{{ instructor.department }}</p>
+    <p class="mb-2">
+      {% for subject in instructor.subjects %}<span class="badge badge-subject me-1 mb-1 text-wrap">{{ subject }}</span>{% endfor %}
+    </p>
+    <p>{{ instructor.bio }}</p>
+    {% if instructor.linkedin_url %}
+    <a class="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+       href="{{ instructor.linkedin_url }}" target="_blank" rel="noopener noreferrer"
+       aria-label="LinkedIn profile of {{ instructor.name }}">
+      <span class="linkedin-mark" aria-hidden="true">in</span>
+      <span>LinkedIn profile</span>
+    </a>
+    {% endif %}
+  </div>
+</section>
