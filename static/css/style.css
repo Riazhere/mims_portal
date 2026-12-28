@@ -135,3 +135,4 @@ summary { cursor: pointer; font-weight: 600; color: var(--purple); }
   .page-intro h1 { font-size: 1.45rem; }
   .save-bar { padding: .75rem; }
 }
+.app-navbar, .app-footer { background: #551c68; }
